@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virus Hash Extractor - React Antivirus</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: white;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            color: #333;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            color: #2d3748;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+            background: rgba(102, 126, 234, 0.05);
+        }
+        
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: rgba(102, 126, 234, 0.1);
+        }
+        
+        .file-input {
+            margin: 20px 0;
+        }
+        
+        .results {
+            margin-top: 30px;
+        }
+        
+        .virus-item {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .virus-name {
+            font-weight: bold;
+            color: #2d3748;
+            margin-bottom: 10px;
+        }
+        
+        .hash {
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            background: #e9ecef;
+            padding: 5px 10px;
+            border-radius: 5px;
+            margin: 2px 0;
+            display: block;
+            word-break: break-all;
+        }
+        
+        .json-output {
+            width: 100%;
+            height: 300px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            padding: 15px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            background: #f8f9fa;
+            resize: vertical;
+            margin-top: 20px;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 5px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn-copy {
+            background: linear-gradient(135deg, #48bb78, #38a169);
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            padding: 20px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 10px;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            display: block;
+            color: #667eea;
+        }
+        
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🛡️ Virus Hash Extractor</h1>
+        <p class="subtitle">Загрузите файлы из вирусной коллекции для генерации сигнатур</p>
+        
+        <div class="warning">
+            ⚠️ <strong>ВНИМАНИЕ:</strong> Используйте этот инструмент только в образовательных целях 
+            и в изолированной среде. Не запускайте вирусные файлы на вашем компьютере!
+        </div>
+        
+        <div class="upload-area">
+            <h3>📁 Загрузите вирусные файлы</h3>
+            <p>Выберите все файлы из папки с вирусами для генерации хешей</p>
+            <input type="file" id="virusFiles" multiple class="file-input">
+            <div>
+                <button onclick="document.getElementById('virusFiles').click()" class="btn">
+                    Выбрать файлы
+                </button>
+            </div>
+        </div>
+        
+        <div class="stats" style="display: none;" id="stats">
+            <div class="stat-item">
+                <span class="stat-value" id="fileCount">0</span>
+                <span class="stat-label">Файлов обработано</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="hashCount">0</span>
+                <span class="stat-label">Сигнатур создано</span>
+            </div>
+        </div>
+        
+        <div id="results" class="results"></div>
+        
+        <div id="jsonSection" style="display: none;">
+            <h3>📋 JSON сигнатуры для антивируса</h3>
+            <p>Скопируйте этот JSON и добавьте в ваш React антивирус</p>
+            <textarea id="jsonOutput" class="json-output" readonly></textarea>
+            <button onclick="copyToClipboard()" class="btn btn-copy">📋 Скопировать JSON</button>
+        </div>
+    </div>
+
+    <script>
+        let virusSignatures = {};
+        let processedFiles = 0;
+        let totalFiles = 0;
+
+        document.getElementById('virusFiles').addEventListener('change', function(e) {
+            const files = e.target.files;
+            totalFiles = files.length;
+            processedFiles = 0;
+            virusSignatures = {};
+            
+            document.getElementById('stats').style.display = 'flex';
+            document.getElementById('fileCount').textContent = '0';
+            document.getElementById('hashCount').textContent = '0';
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('jsonSection').style.display = 'none';
+            
+            if (files.length === 0) return;
+            
+            Array.from(files).forEach(file => {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    try {
+                        const wordArray = CryptoJS.lib.WordArray.create(e.target.result);
+                        const md5 = CryptoJS.MD5(wordArray).toString();
+                        const sha1 = CryptoJS.SHA1(wordArray).toString();
+                        const sha256 = CryptoJS.SHA256(wordArray).toString();
+                        
+                        // Добавляем в базу сигнатур
+                        virusSignatures[md5] = `Malware.${sanitizeFileName(file.name)}`;
+                        virusSignatures[sha1] = `Malware.${sanitizeFileName(file.name)}`;
+                        virusSignatures[sha256] = `Malware.${sanitizeFileName(file.name)}`;
+                        
+                        // Показываем результат
+                        const resultsDiv = document.getElementById('results');
+                        resultsDiv.innerHTML += `
+                            <div class="virus-item">
+                                <div class="virus-name">${file.name}</div>
+                                <div><strong>MD5:</strong> <code class="hash">${md5}</code></div>
+                                <div><strong>SHA1:</strong> <code class="hash">${sha1}</code></div>
+                                <div><strong>SHA256:</strong> <code class="hash">${sha256}</code></div>
+                                <div><strong>Размер:</strong> ${formatFileSize(file.size)}</div>
+                            </div>
+                        `;
+                        
+                        processedFiles++;
+                        updateStats();
+                        
+                        // Когда все файлы обработаны, показываем JSON
+                        if (processedFiles === totalFiles) {
+                            showJsonOutput();
+                        }
+                        
+                    } catch (error) {
+                        console.error('Error processing file:', file.name, error);
+                        processedFiles++;
+                        updateStats();
+                    }
+                };
+                
+                reader.onerror = function() {
+                    console.error('Error reading file:', file.name);
+                    processedFiles++;
+                    updateStats();
+                };
+                
+                reader.readAsArrayBuffer(file);
+            });
+        });
+
+        function sanitizeFileName(filename) {
+            return filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function updateStats() {
+            document.getElementById('fileCount').textContent = processedFiles;
+            document.getElementById('hashCount').textContent = Object.keys(virusSignatures).length;
+        }
+
+        function showJsonOutput() {
+            const jsonOutput = document.getElementById('jsonOutput');
+            const jsonString = JSON.stringify(virusSignatures, null, 2);
+            jsonOutput.value = jsonString;
+            document.getElementById('jsonSection').style.display = 'block';
+            
+            // Прокручиваем к результатам
+            document.getElementById('jsonSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function copyToClipboard() {
+            const jsonOutput = document.getElementById('jsonOutput');
+            jsonOutput.select();
+            jsonOutput.setSelectionRange(0, 99999);
+            document.execCommand('copy');
+            
+            alert('✅ JSON скопирован в буфер обмена!');
+        }
+
+        // Drag and drop support
+        const uploadArea = document.querySelector('.upload-area');
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            uploadArea.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            uploadArea.addEventListener(eventName, highlight, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            uploadArea.addEventListener(eventName, unhighlight, false);
+        });
+
+        function highlight() {
+            uploadArea.style.borderColor = '#4ecdc4';
+            uploadArea.style.background = 'rgba(78, 205, 196, 0.1)';
+        }
+
+        function unhighlight() {
+            uploadArea.style.borderColor = '#667eea';
+            uploadArea.style.background = 'rgba(102, 126, 234, 0.05)';
+        }
+
+        uploadArea.addEventListener('drop', handleDrop, false);
+
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            document.getElementById('virusFiles').files = files;
+            
+            // Trigger change event
+            const event = new Event('change');
+            document.getElementById('virusFiles').dispatchEvent(event);
+        }
+    </script>
+</body>
+</html>
